@@ -19,7 +19,10 @@ from django.conf import settings
 
 from .http import ProviderError, fetch_json, in_worker_thread
 
-BATCH_SIZE = 100
+# Smaller batches in parallel keep each Open-Meteo call fast; one slow call can't stall a plan.
+BATCH_SIZE = 50
+MAX_WORKERS = 8
+REQUEST_TIMEOUT_S = 12
 WEATHER_CACHE_TTL = timedelta(minutes=30)
 HOURLY_VARS = "wind_speed_10m,wind_gusts_10m,rain,showers,snowfall"
 
@@ -100,6 +103,7 @@ def _fetch_batch(points: list[tuple[float, float]], start: datetime, end: dateti
             "end_hour": end.strftime("%Y-%m-%dT%H:%M"),
         },
         ttl=WEATHER_CACHE_TTL,
+        timeout=REQUEST_TIMEOUT_S,
     )
     items = data if isinstance(data, list) else [data]
     if len(items) != len(points):
@@ -120,7 +124,7 @@ def fetch_hourly(points: list[tuple[float, float]], start: datetime, end: dateti
     start, end = floor_hour(start), floor_hour(end)
     out: dict[tuple[float, float], HourlySeries] = {}
     fetch = in_worker_thread(lambda b: _fetch_batch(b, start, end))
-    with ThreadPoolExecutor(max_workers=4) as pool:
+    with ThreadPoolExecutor(max_workers=MAX_WORKERS) as pool:
         for batch, result in zip(batches, pool.map(fetch, batches)):
             out.update(zip(batch, result))
     return out

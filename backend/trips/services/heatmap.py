@@ -16,7 +16,7 @@ from .routing import Route
 from .weather import HourlySeries, location_key
 
 HOURS = 48
-MAX_POINTS = 480
+MAX_POINTS = 320
 
 
 def corridor_points(routes: list[Route]) -> tuple[list[geo.LatLon], float]:
