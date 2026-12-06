@@ -28,12 +28,12 @@ export function PlanningSteps() {
           initial={{ opacity: 0, x: -6 }}
           animate={{ opacity: i <= step ? 1 : 0.35, x: 0 }}
           transition={{ delay: i * 0.05 }}
-          className="flex items-center gap-2.5 rounded-xl border border-white/[0.06] bg-white/[0.025] px-3 py-2.5 text-[13px]"
+          className="flex items-center gap-2.5 rounded-xl border border-line bg-fill px-3 py-2.5 text-[13px]"
         >
           {i < step ? (
-            <CheckCircle2 className="size-4 text-emerald-300" />
+            <CheckCircle2 className="size-4 text-emerald-500" />
           ) : i === step ? (
-            <Loader2 className="size-4 animate-spin text-sky-300" />
+            <Loader2 className="size-4 animate-spin text-brand" />
           ) : (
             <Icon className="size-4 text-muted-foreground" />
           )}
@@ -52,9 +52,9 @@ export function EmptyState({ onExample }: { onExample: (e: Example) => void }) {
       transition={{ duration: 0.5, ease: [0.2, 0.8, 0.2, 1] }}
       className="glass pointer-events-auto w-[min(560px,calc(100vw-2rem))] rounded-3xl p-6"
     >
-      <div className="text-[11px] font-medium tracking-[0.14em] text-sky-300/90 uppercase">Weather-aware truck routing</div>
+      <div className="text-[11px] font-medium tracking-[0.14em] text-brand uppercase">Weather-aware truck routing</div>
       <h2 className="mt-2 text-[26px] leading-tight font-semibold tracking-tight">
-        Pick the <span className="text-gradient">safest</span> haul, not just the fastest.
+        Pick the <span className="text-brand">safest</span> haul, not just the fastest.
       </h2>
       <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
         Three route options, hourly forecasts sampled at the truck's ETA every 10, 25 or 50 miles, load-aware wind rules, and a
@@ -66,11 +66,11 @@ export function EmptyState({ onExample }: { onExample: (e: Example) => void }) {
             key={ex.title}
             type="button"
             onClick={() => onExample(ex)}
-            className="group rounded-2xl border border-white/[0.08] bg-white/[0.03] p-3 text-left transition hover:-translate-y-0.5 hover:border-white/20 hover:bg-white/[0.06]"
+            className="press group rounded-2xl border border-line bg-fill p-3 text-left hover:-translate-y-0.5 hover:border-line-strong hover:bg-fill-strong hover:shadow-[0_12px_30px_-18px_rgba(15,23,42,0.5)]"
           >
             <div className="text-[13px] font-medium">{ex.title}</div>
             <div className="mt-0.5 text-[11px] text-muted-foreground">{ex.note}</div>
-            <div className="mt-2 text-[11px] text-sky-300/90 opacity-0 transition group-hover:opacity-100">Plan this trip →</div>
+            <div className="mt-2 text-[11px] text-brand opacity-0 transition group-hover:opacity-100">Plan this trip →</div>
           </button>
         ))}
       </div>

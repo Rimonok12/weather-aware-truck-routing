@@ -7,7 +7,7 @@ export function RiskBar({ summary, height = 6 }: { summary: RouteSummary; height
   const total = Object.values(summary.miles_by_level).reduce((a, b) => a + b, 0) || 1
   return (
     <div
-      className="flex w-full overflow-hidden rounded-full bg-white/[0.06]"
+      className="flex w-full overflow-hidden rounded-full bg-fill-strong"
       style={{ height }}
       role="img"
       aria-label={RISK.map((r) => `${r.label} ${formatMiles(summary.miles_by_level[r.key])}`).join(', ')}
@@ -18,7 +18,7 @@ export function RiskBar({ summary, height = 6 }: { summary: RouteSummary; height
         return (
           <div
             key={r.key}
-            className="h-full transition-[width] duration-500 first:rounded-l-full last:rounded-r-full"
+            className="h-full origin-left animate-in fade-in-0 slide-in-from-left-2 transition-[width] duration-500 first:rounded-l-full last:rounded-r-full"
             style={{ width: `${(miles / total) * 100}%`, background: r.color }}
             title={`${r.label}: ${formatMiles(miles)}`}
           />

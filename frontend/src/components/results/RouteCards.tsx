@@ -1,5 +1,5 @@
 import { motion } from 'motion/react'
-import { Crown, Gauge, Timer } from 'lucide-react'
+import { Award, Gauge, Timer } from 'lucide-react'
 
 import { formatClock, formatDuration, formatMiles } from '@/lib/format'
 import { ROUTE_COLORS, riskColor } from '@/lib/palette'
@@ -41,10 +41,15 @@ export function RouteCards({ routes, result, selected, onSelect, onHover }: Prop
             onMouseEnter={() => onHover(route.id)}
             onMouseLeave={() => onHover(null)}
             aria-pressed={active}
-            transition={{ type: 'spring', stiffness: 420, damping: 36 }}
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            whileTap={{ scale: 0.985 }}
+            transition={{ type: 'spring', stiffness: 420, damping: 34, delay: i * 0.05 }}
             className={cn(
-              'group relative w-full overflow-hidden rounded-2xl border p-3.5 text-left transition-colors',
-              active ? 'border-white/20 bg-white/[0.07]' : 'border-white/[0.07] bg-white/[0.025] hover:border-white/15 hover:bg-white/[0.05]',
+              'group relative w-full overflow-hidden rounded-2xl border p-3.5 text-left transition-[border-color,background-color,box-shadow] duration-200',
+              active
+                ? 'border-line-strong bg-fill-strong shadow-[0_8px_24px_-16px_rgba(15,23,42,0.45)]'
+                : 'border-line bg-fill hover:border-line-strong hover:bg-fill-strong',
             )}
           >
             <span
@@ -56,12 +61,12 @@ export function RouteCards({ routes, result, selected, onSelect, onHover }: Prop
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
                   <span className="text-[15px] font-semibold">{route.name}</span>
-                  <span className="rounded-md border border-white/10 px-1.5 py-px text-[10px] tracking-wide text-muted-foreground uppercase">
+                  <span className="rounded-md border border-line px-1.5 py-px text-[10px] tracking-wide text-muted-foreground uppercase">
                     {STRATEGY[route.strategy]}
                   </span>
                   {recommended && (
-                    <span className="flex items-center gap-1 rounded-md bg-emerald-400/15 px-1.5 py-px text-[10px] font-semibold tracking-wide text-emerald-300 uppercase">
-                      <Crown className="size-3" /> Best
+                    <span className="flex items-center gap-1 rounded-md bg-emerald-500/12 px-1.5 py-px text-[10px] font-semibold tracking-wide text-emerald-600 uppercase dark:text-emerald-300">
+                      <Award className="size-3" /> Best
                     </span>
                   )}
                 </div>

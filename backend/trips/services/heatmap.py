@@ -22,8 +22,8 @@ MAX_POINTS = 320
 def corridor_points(routes: list[Route]) -> tuple[list[geo.LatLon], float]:
     """Grid points around all routes, plus the nominal grid spacing in miles."""
     longest = max(r.distance_mi for r in routes)
-    step = max(6.0, longest / 34)  # ~35 samples along the longest route
-    lateral = min(26.0, max(5.0, longest * 0.035))
+    step = max(1.0, longest / 34)  # ~35 samples along the longest route
+    lateral = min(26.0, max(1.5, longest * 0.035))
     offsets = (-2 * lateral, -lateral, 0.0, lateral, 2 * lateral)
 
     points: list[geo.LatLon] = []

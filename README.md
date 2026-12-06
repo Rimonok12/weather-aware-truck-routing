@@ -4,7 +4,9 @@ A **React + Django** web app that helps a truck driver pick the safest route bet
 
 - **Live app:** https://weather-aware-truck-routing-ashen.vercel.app
 
-![Skyroute screenshot](docs/screenshot.jpg)
+| Light | Dark |
+|---|---|
+| ![Skyroute in light mode](docs/screenshot-light.jpg) | ![Skyroute in dark mode](docs/screenshot-dark.jpg) |
 
 ## What it does
 
@@ -15,7 +17,7 @@ A **React + Django** web app that helps a truck driver pick the safest route bet
 | Sample weather every **10 / 25 / 50 miles** at the truck's **ETA** | Checkpoints are placed at every interval along each route. ETA = departure + cumulative routed travel time at that mile, and the hourly forecast is read at that time. All three intervals are computed up front, so switching is instant. |
 | Calculate risk with the provided risk/load rules | `backend/trips/services/risk.py` implements the threshold table and the load rules exactly, with boundary tests. |
 | Recommend the best route (risk vs. time) | Ranked by: fewest Severe miles → fewest High miles → lowest average risk → shortest time. The UI explains which criterion decided it and what it costs in time. |
-| Show routes, checkpoints, risk levels, ETAs and summaries on a map | MapLibre GL map with the 3 routes, risk-coloured checkpoints, hover popups (ETA, wind, gusts, rain, snow, load rule), route chips on the map, and route cards with a stacked risk bar. |
+| Show routes, checkpoints, risk levels, ETAs and summaries on a map | MapLibre GL map (light and dark themes) with the 3 routes, risk-coloured checkpoints, hover popups (ETA, wind, gusts, rain, snow, load rule), route chips on the map, and route cards with a stacked risk bar. |
 | Weather heatmap along the corridor with a **0–48 h slider** | 49 hourly values for about 300–480 corridor grid points, rendered as a GPU heatmap. The slider blends between hours and has a play button, and a truck marker shows where the selected route's truck is at that hour. |
 
 ## Architecture

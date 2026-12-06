@@ -83,7 +83,7 @@ def summarize(route_id: str, distance_mi: float, duration_s: float, checkpoints:
 
 def _fmt_duration(seconds: float) -> str:
     minutes = round(seconds / 60)
-    return f"{minutes // 60}h {minutes % 60:02d}m"
+    return f"{minutes // 60}h {minutes % 60:02d}m" if minutes >= 60 else f"{minutes}m"
 
 
 def _fmt_mi(m: float) -> str:

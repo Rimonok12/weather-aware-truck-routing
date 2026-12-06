@@ -28,14 +28,14 @@ export function CheckpointList({ checkpoints, hovered, onHover, onFocus }: Props
               onFocus={() => onHover(cp.i)}
               onClick={() => onFocus(cp)}
               className={cn(
-                'group grid w-full grid-cols-[42px_14px_1fr_auto] items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors',
-                hovered === cp.i ? 'bg-white/[0.07]' : 'hover:bg-white/[0.04]',
+                'press group grid w-full grid-cols-[42px_14px_1fr_auto] items-center gap-2 rounded-lg px-2 py-1.5 text-left',
+                hovered === cp.i ? 'bg-fill-strong' : 'hover:bg-fill',
               )}
             >
               <span className="font-mono text-[11px] text-muted-foreground tabular">{cp.i === 0 ? 'Start' : cp.i === last ? 'End' : `${Math.round(cp.mile)}`}</span>
               <span className="relative flex h-full justify-center">
-                <span className="absolute inset-y-[-8px] w-px bg-white/10" />
-                <span className="relative mt-[3px] size-2.5 rounded-full ring-2 ring-[#151b2e]" style={{ background: color }} />
+                <span className="absolute inset-y-[-8px] w-px bg-line" />
+                <span className="relative mt-[3px] size-2.5 rounded-full ring-2 ring-marker-ring transition-transform group-hover:scale-125" style={{ background: color }} />
               </span>
               <span className="min-w-0">
                 <span className="flex items-center gap-2 text-[13px]">
@@ -59,7 +59,7 @@ export function CheckpointList({ checkpoints, hovered, onHover, onFocus }: Props
                       {cp.weather.snow_in_hr.toFixed(2)}
                     </span>
                   )}
-                  {cp.risk.load_rule && <span className="truncate text-amber-300/90">load rule</span>}
+                  {cp.risk.load_rule && <span className="truncate text-amber-600 dark:text-amber-300/90">load rule</span>}
                 </span>
               </span>
               <span className="text-[11px] text-muted-foreground tabular">{cp.segment_miles.toFixed(0)} mi</span>

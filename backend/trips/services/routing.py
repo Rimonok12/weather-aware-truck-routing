@@ -12,8 +12,8 @@ options we use the classic "penalty" approach:
    already have, which forces a genuinely different corridor.
 3. As a last resort, route through a via-point offset to one side of the fastest route.
 
-A candidate is kept only if it is no more than ``MAX_DETOUR`` slower than the fastest route
-and differs from every existing route by at least ``MIN_DIFFERENCE``.
+A candidate is kept only if it is not much slower than the fastest route (``max_detour``,
+looser on short trips) and differs from every existing route by at least ``MIN_DIFFERENCE``.
 """
 
 from __future__ import annotations
@@ -32,8 +32,25 @@ logger = logging.getLogger(__name__)
 
 LB_PER_METRIC_TON = 2204.62
 MAX_ROUTES = 3
-MAX_DETOUR = 1.6  # candidate duration / fastest duration
 MIN_DIFFERENCE = 0.18  # candidate must have at least 18% of its length away from other routes
+
+
+def max_detour(distance_mi: float) -> float:
+    """Allowed candidate duration / fastest duration.
+
+    Short trips have few parallel roads, so a proportionally larger detour is still a
+    reasonable option (5 extra minutes on a 30-minute trip is +17%; on 7 hours it is noise).
+    """
+    if distance_mi < 40:
+        return 2.2
+    if distance_mi < 150:
+        return 1.8
+    return 1.6
+
+
+def overlap_radius_mi(distance_mi: float) -> float:
+    """How close two routes must run to count as the same road (tighter on short trips)."""
+    return min(0.6, max(0.15, 0.02 * distance_mi))
 ROUTE_CACHE_TTL = timedelta(hours=6)
 
 
@@ -168,11 +185,12 @@ def _osrm(points: list[geo.LatLon], *, alternatives: bool = False) -> list[Route
 
 
 def _is_distinct(candidate: Route, chosen: list[Route]) -> bool:
-    fastest = min(r.duration_s for r in chosen)
-    if candidate.duration_s > fastest * MAX_DETOUR:
+    fastest = min(chosen, key=lambda r: r.duration_s)
+    if candidate.duration_s > fastest.duration_s * max_detour(fastest.distance_mi):
         return False
+    radius = overlap_radius_mi(fastest.distance_mi)
     for other in chosen:
-        if geo.overlap_ratio(candidate.coords, other.coords) > 1 - MIN_DIFFERENCE:
+        if geo.overlap_ratio(candidate.coords, other.coords, radius_mi=radius) > 1 - MIN_DIFFERENCE:
             return False
     return True
 
@@ -188,9 +206,11 @@ def _via_points(route: Route) -> list[geo.LatLon]:
     """Via-points offset left/right of the fastest route's midpoint."""
     origin, destination = route.coords[0], route.coords[-1]
     heading = geo.bearing_deg(origin, destination)
-    offset = min(80.0, max(15.0, 0.12 * route.distance_mi))
+    # Scale the sideways offset with trip length (about 1.5 mi for a short urban hop,
+    # capped at 80 mi on cross-country trips).
+    offset = min(80.0, max(1.5, 0.14 * route.distance_mi))
     vias = []
-    for frac in (0.5, 0.4, 0.6):
+    for frac in (0.5, 0.35, 0.65):
         anchor = geo.interpolate_along(route.coords, route.cum_mi, route.distance_mi * frac)[0]
         for side in (90, -90):
             vias.append(geo.destination_point(anchor, heading + side, offset))

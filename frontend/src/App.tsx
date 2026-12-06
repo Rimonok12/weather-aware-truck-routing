@@ -5,7 +5,8 @@ import { toast } from 'sonner'
 
 import { ForecastPanel } from '@/components/map/ForecastPanel'
 import { Legend } from '@/components/map/Legend'
-import { type HoveredCheckpoint, TripMap } from '@/components/map/TripMap'
+import { type HoveredCheckpoint, type MapFocus, TripMap } from '@/components/map/TripMap'
+import { Eyebrow, Segmented, ThemeToggle } from '@/components/kit'
 import { type FormState, PlannerForm } from '@/components/planner/PlannerForm'
 import { CheckpointList } from '@/components/results/CheckpointList'
 import { RecommendationCard } from '@/components/results/RecommendationCard'
@@ -18,7 +19,7 @@ import { formatDayClock, formatLbs, toLocalInput } from '@/lib/format'
 import { mileAtTime } from '@/lib/geo'
 import { ROUTE_COLORS } from '@/lib/palette'
 import type { HeatMetric, Interval, Plan, PlanListItem, PlanRequest, RouteId } from '@/lib/types'
-import { cn } from '@/lib/utils'
+import { useTheme } from '@/lib/theme'
 
 const SIDEBAR_W = 420
 
@@ -53,6 +54,14 @@ export default function App() {
   const [showHeatmap, setShowHeatmap] = useState(true)
   const [recent, setRecent] = useState<PlanListItem[]>([])
   const scrollRef = useRef<HTMLDivElement>(null)
+  const { theme, toggle: toggleTheme } = useTheme()
+  const [focus, setFocus] = useState<MapFocus | null>(null)
+  const focusN = useRef(0)
+
+  const selectRoute = useCallback((id: RouteId) => {
+    setSelected(id)
+    setFocus({ kind: 'route', id, n: ++focusN.current })
+  }, [])
 
   const startEditing = useCallback(() => {
     setEditing(true)
@@ -168,7 +177,7 @@ export default function App() {
   }
 
   return (
-    <div className="relative h-dvh w-full overflow-hidden bg-[#0b1020]">
+    <div className="relative h-dvh w-full overflow-hidden bg-background">
       <TripMap
         plan={plan}
         interval={interval}
@@ -176,22 +185,24 @@ export default function App() {
         hoveredRoute={hoveredRoute}
         hoveredCheckpoint={hoveredCp}
         onHoverCheckpoint={setHoveredCp}
-        onSelectRoute={setSelected}
+        onSelectRoute={selectRoute}
+        theme={theme}
+        focus={focus}
         hour={hour}
         metric={metric}
         showHeatmap={showHeatmap}
         truck={truck}
         padding={{ left: SIDEBAR_W + 12, right: 0, top: 0, bottom: 190 }}
       />
-      <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(120%_80%_at_70%_0%,transparent_40%,rgba(5,8,18,0.55)_100%)]" />
+      <div aria-hidden className="pointer-events-none absolute inset-0" style={{ background: 'var(--vignette)' }} />
 
       <aside
         className="glass absolute top-3 bottom-3 left-3 z-20 flex flex-col overflow-hidden rounded-3xl max-lg:top-auto max-lg:right-3 max-lg:max-h-[62dvh]"
         style={{ width: `min(${SIDEBAR_W}px, calc(100vw - 1.5rem))` }}
       >
-        <header className="flex items-center gap-3 border-b border-white/[0.06] px-5 pt-4 pb-3.5">
-          <div className="relative grid size-9 place-items-center rounded-xl bg-gradient-to-br from-sky-400 via-indigo-400 to-fuchsia-400 shadow-[0_8px_24px_-8px_rgba(125,211,252,0.8)]">
-            <svg viewBox="0 0 24 24" className="size-5 text-slate-950" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
+        <header className="flex items-center gap-3 border-b border-line px-5 pt-4 pb-3.5">
+          <div className="relative grid size-9 place-items-center rounded-xl bg-brand text-brand-foreground shadow-[0_8px_20px_-10px_var(--brand)]">
+            <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
               <path d="M4 18c3-6 6 1 9-5s4-6 7-7" />
               <circle cx="4" cy="18" r="1.6" fill="currentColor" />
               <circle cx="20" cy="6" r="1.6" fill="currentColor" />
@@ -201,15 +212,18 @@ export default function App() {
             <h1 className="text-[17px] leading-tight font-semibold tracking-tight">Skyroute</h1>
             <p className="text-xs text-muted-foreground">Weather-aware truck routing</p>
           </div>
-          {plan && !editing && (
-            <button
-              type="button"
-              onClick={startEditing}
-              className="ml-auto flex items-center gap-1.5 rounded-lg border border-white/10 px-2.5 py-1.5 text-xs text-muted-foreground transition hover:text-foreground"
-            >
-              <Pencil className="size-3.5" /> Edit trip
-            </button>
-          )}
+          <div className="ml-auto flex items-center gap-2">
+            {plan && !editing && (
+              <button
+                type="button"
+                onClick={startEditing}
+                className="press flex items-center gap-1.5 rounded-lg border border-line bg-fill px-2.5 py-1.5 text-xs text-muted-foreground hover:text-foreground"
+              >
+                <Pencil className="size-3.5" /> Edit
+              </button>
+            )}
+            <ThemeToggle theme={theme} onToggle={toggleTheme} />
+          </div>
         </header>
 
         <div ref={scrollRef} className="scrollbar-thin flex-1 space-y-4 overflow-y-auto px-5 py-4">
@@ -226,7 +240,7 @@ export default function App() {
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
-                className="w-full rounded-2xl border border-white/[0.07] bg-white/[0.03] p-3 text-left transition hover:border-white/15"
+                className="press w-full rounded-2xl border border-line bg-fill p-3 text-left hover:border-line-strong"
               >
                 <div className="flex items-center gap-2 text-sm font-medium">
                   <span className="size-2 shrink-0 rounded-full bg-emerald-400" />
@@ -249,26 +263,19 @@ export default function App() {
             <div className="space-y-4">
               {!editing && (
                 <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase">Sample weather every</span>
-                  <div role="radiogroup" aria-label="Weather sampling interval" className="flex gap-0.5 rounded-lg border border-white/10 bg-white/[0.03] p-0.5">
-                    {([10, 25, 50] as Interval[]).map((iv) => (
-                      <button
-                        key={iv}
-                        type="button"
-                        role="radio"
-                        aria-checked={interval === iv}
-                        onClick={() => patchForm({ interval: iv })}
-                        className={cn('rounded-md px-2.5 py-1 text-xs tabular transition', interval === iv ? 'bg-white/[0.12] text-foreground' : 'text-muted-foreground hover:text-foreground')}
-                      >
-                        {iv} mi
-                      </button>
-                    ))}
-                  </div>
+                  <Eyebrow>Sample weather every</Eyebrow>
+                  <Segmented
+                    size="sm"
+                    ariaLabel="Weather sampling interval"
+                    value={interval}
+                    options={([10, 25, 50] as Interval[]).map((iv) => ({ value: iv, label: `${iv} mi` }))}
+                    onChange={(iv) => patchForm({ interval: iv })}
+                  />
                 </div>
               )}
 
               <RecommendationCard routes={plan.routes} result={result} />
-              <RouteCards routes={plan.routes} result={result} selected={selected} onSelect={setSelected} onHover={setHoveredRoute} />
+              <RouteCards routes={plan.routes} result={result} selected={selected} onSelect={selectRoute} onHover={setHoveredRoute} />
 
               <section>
                 <div className="mb-1.5 flex items-center justify-between">
@@ -280,7 +287,7 @@ export default function App() {
                     {result.checkpoints[selected].length} · every {interval} mi
                   </span>
                 </div>
-                <div className="rounded-2xl border border-white/[0.06] bg-white/[0.02] p-1">
+                <div className="rounded-2xl border border-line bg-fill p-1">
                   <CheckpointList
                     checkpoints={result.checkpoints[selected]}
                     hovered={hoveredCp?.route === selected ? hoveredCp.i : null}
@@ -289,13 +296,14 @@ export default function App() {
                       const t = (new Date(cp.eta).getTime() - new Date(plan.heatmap.start).getTime()) / 3600_000
                       setPlaying(false)
                       setHour(Math.max(0, Math.min(plan.heatmap.hours, t)))
+                      setFocus({ kind: 'point', lon: cp.lon, lat: cp.lat, n: ++focusN.current })
                     }}
                   />
                 </div>
-                <p className="mt-1.5 px-1 text-[11px] text-muted-foreground">Click a checkpoint to move the forecast slider to that ETA.</p>
+                <p className="mt-1.5 px-1 text-[11px] text-muted-foreground">Click a checkpoint to fly there and move the forecast slider to its ETA.</p>
               </section>
 
-              <details className="group rounded-2xl border border-white/[0.06] bg-white/[0.02] px-3 py-2.5 text-xs text-muted-foreground">
+              <details className="group rounded-2xl border border-line bg-fill px-3 py-2.5 text-xs text-muted-foreground">
                 <summary className="flex cursor-pointer list-none items-center gap-1.5 font-medium text-foreground/80">
                   <Info className="size-3.5" /> Method & assumptions
                   <ChevronDown className="ml-auto size-3.5 transition group-open:rotate-180" />
@@ -327,7 +335,7 @@ export default function App() {
                     key={r.id}
                     type="button"
                     onClick={() => loadPlan(r.id)}
-                    className="flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition hover:bg-white/[0.05]"
+                    className="press flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-xs hover:bg-fill-strong"
                   >
                     <span className="truncate">
                       {r.origin_label.split(',')[0]} → {r.destination_label.split(',')[0]}

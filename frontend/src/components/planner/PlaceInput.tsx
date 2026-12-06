@@ -65,13 +65,12 @@ export function PlaceInput({ label, placeholder, value, text, onTextChange, onSe
       </label>
       <div
         className={cn(
-          'group flex h-11 items-center gap-2.5 rounded-xl border bg-white/[0.035] px-3 transition-colors focus-within:border-white/25 focus-within:bg-white/[0.06]',
-          invalid ? 'border-destructive/70' : 'border-white/10',
+          'group flex h-11 items-center gap-2.5 rounded-xl border bg-fill px-3 transition-[border-color,background-color,box-shadow] duration-200 focus-within:border-brand/60 focus-within:bg-fill-strong focus-within:shadow-[0_0_0_4px_color-mix(in_oklab,var(--brand)_14%,transparent)]',
+          invalid ? 'border-destructive/70' : 'border-line',
         )}
       >
         <span className="relative flex size-2.5 shrink-0 items-center justify-center">
-          <span className="absolute inline-flex size-full rounded-full opacity-40 blur-[3px]" style={{ background: accent }} />
-          <span className="relative inline-flex size-2 rounded-full" style={{ background: accent }} />
+          <span className="relative inline-flex size-2.5 rounded-full ring-[3px]" style={{ background: accent, ['--tw-ring-color' as string]: `${accent}33` }} />
         </span>
         <input
           id={id}
@@ -115,7 +114,7 @@ export function PlaceInput({ label, placeholder, value, text, onTextChange, onSe
         <ul
           id={listId}
           role="listbox"
-          className="glass absolute z-50 mt-1.5 max-h-72 w-full overflow-auto rounded-xl p-1 scrollbar-thin"
+          className="glass absolute z-50 mt-1.5 max-h-72 w-full origin-top animate-in fade-in-0 zoom-in-95 overflow-auto rounded-xl p-1 duration-150 scrollbar-thin"
           onMouseDown={() => window.clearTimeout(blurTimer.current)}
         >
           {results.map((place, i) => (
@@ -131,7 +130,7 @@ export function PlaceInput({ label, placeholder, value, text, onTextChange, onSe
               }}
               className={cn(
                 'flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm transition-colors',
-                i === active ? 'bg-white/[0.08] text-foreground' : 'text-foreground/85',
+                i === active ? 'bg-fill-strong text-foreground' : 'text-foreground/85',
               )}
             >
               <MapPin className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />

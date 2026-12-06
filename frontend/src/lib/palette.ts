@@ -47,15 +47,22 @@ export const HEAT_METRICS: Record<HeatMetric, { label: string; short: string; un
 }
 
 /**
- * Heatmap colour ramp over density (≈ class index / 4, see TripMap's kernel sizing), aligned so
- * 0.25 = Moderate, 0.5 = High, 0.75 = Severe and 1 = No Travel.
+ * Heatmap weight for a 0–4 class index. A small floor keeps calm weather visible as a faint
+ * band (otherwise a quiet day renders nothing); the rest of the range maps classes linearly.
  */
+export const HEAT_FLOOR = 0.08
+export const heatWeightOf = (index: number) => HEAT_FLOOR + (1 - HEAT_FLOOR) * (Math.max(0, Math.min(4, index)) / 4)
+
+const at = (index: number) => Number(heatWeightOf(index).toFixed(4))
+
+/** Heatmap colour ramp over density (≈ weight, see TripMap's kernel sizing), aligned to the classes. */
 export const HEAT_RAMP: [number, string][] = [
   [0, 'rgba(0,0,0,0)'],
-  [0.04, 'rgba(52,211,153,0.12)'],
-  [0.14, 'rgba(52,211,153,0.42)'],
-  [0.25, 'rgba(250,204,21,0.62)'],
-  [0.5, 'rgba(251,146,60,0.78)'],
-  [0.75, 'rgba(239,68,68,0.86)'],
-  [0.97, 'rgba(192,38,211,0.92)'],
+  [HEAT_FLOOR * 0.45, 'rgba(56,189,248,0.10)'],
+  [at(0), 'rgba(56,189,248,0.26)'], // calm
+  [at(0.6), 'rgba(52,211,153,0.42)'], // low
+  [at(1), 'rgba(250,204,21,0.62)'], // moderate
+  [at(2), 'rgba(251,146,60,0.78)'], // high
+  [at(3), 'rgba(239,68,68,0.86)'], // severe
+  [at(3.95), 'rgba(192,38,211,0.92)'], // no travel
 ]

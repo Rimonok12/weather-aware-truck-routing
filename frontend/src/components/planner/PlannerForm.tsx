@@ -1,6 +1,7 @@
-import { ArrowDownUp, CalendarClock, Loader2, Route as RouteIcon, Weight } from 'lucide-react'
+import { ArrowDownUp, ArrowRight, CalendarClock, Loader2, Route as RouteIcon, Weight } from 'lucide-react'
+import { motion } from 'motion/react'
 
-import { Button } from '@/components/ui/button'
+import { Eyebrow, Segmented } from '@/components/kit'
 import { Slider } from '@/components/ui/slider'
 import { formatLbs, localZone, toLocalInput } from '@/lib/format'
 import type { Interval, Place } from '@/lib/types'
@@ -27,7 +28,11 @@ interface Props {
 }
 
 const LOAD_PRESETS = [0, 20_000, 35_000, 45_000]
-const INTERVALS: Interval[] = [10, 25, 50]
+const INTERVAL_OPTIONS: { value: Interval; label: string }[] = [
+  { value: 10, label: 'every 10 mi' },
+  { value: 25, label: 'every 25 mi' },
+  { value: 50, label: 'every 50 mi' },
+]
 
 function loadHint(lbs: number) {
   if (lbs > 40_000) return '35–44 mph wind → Severe · 45–54 mph → No Travel'
@@ -72,25 +77,27 @@ export function PlannerForm({ form, onChange, onSubmit, loading, errors }: Props
         <PlaceInput
           label="Origin"
           placeholder="City, address or depot"
-          accent="#34d399"
+          accent="#10b981"
           value={form.origin}
           text={form.originText}
           invalid={!!errors.origin}
           onTextChange={(t) => onChange({ originText: t, origin: null })}
           onSelect={(p) => onChange({ origin: p, originText: p.label })}
         />
-        <button
+        <motion.button
           type="button"
           onClick={swap}
+          whileTap={{ rotate: 180, scale: 0.9 }}
+          transition={{ type: 'spring', stiffness: 500, damping: 26 }}
           aria-label="Swap origin and destination"
-          className="absolute top-[52px] right-3 z-10 grid size-7 place-items-center rounded-full border border-white/10 bg-[#141a2c] text-muted-foreground transition hover:text-foreground"
+          className="absolute top-[52px] right-3 z-10 grid size-7 place-items-center rounded-full border border-line bg-popover text-muted-foreground shadow-sm transition-colors hover:text-foreground"
         >
           <ArrowDownUp className="size-3.5" />
-        </button>
+        </motion.button>
         <PlaceInput
           label="Destination"
           placeholder="Where is the load going?"
-          accent="#f472b6"
+          accent="#ec4899"
           value={form.destination}
           text={form.destinationText}
           invalid={!!errors.destination}
@@ -100,11 +107,11 @@ export function PlannerForm({ form, onChange, onSubmit, loading, errors }: Props
       </div>
 
       <div>
-        <label htmlFor="departure" className="mb-1.5 flex items-center justify-between text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase">
-          <span className="flex items-center gap-1.5">
+        <label htmlFor="departure" className="mb-1.5 flex items-center justify-between">
+          <Eyebrow className="flex items-center gap-1.5">
             <CalendarClock className="size-3.5" /> Departure
-          </span>
-          <span className="tracking-normal normal-case">{localZone()}</span>
+          </Eyebrow>
+          <span className="text-[11px] text-muted-foreground">{localZone()}</span>
         </label>
         <input
           id="departure"
@@ -112,8 +119,8 @@ export function PlannerForm({ form, onChange, onSubmit, loading, errors }: Props
           value={form.departure}
           onChange={(e) => onChange({ departure: e.target.value })}
           className={cn(
-            'h-11 w-full rounded-xl border bg-white/[0.035] px-3 text-[15px] text-foreground tabular outline-none [color-scheme:dark] focus:border-white/25',
-            errors.departure ? 'border-destructive/70' : 'border-white/10',
+            'h-11 w-full rounded-xl border bg-fill px-3 text-[15px] text-foreground tabular outline-none transition-[border-color,box-shadow] focus:border-brand/60 focus:shadow-[0_0_0_4px_color-mix(in_oklab,var(--brand)_14%,transparent)]',
+            errors.departure ? 'border-destructive/70' : 'border-line',
           )}
         />
         <div className="mt-2 flex flex-wrap gap-1.5">
@@ -122,7 +129,7 @@ export function PlannerForm({ form, onChange, onSubmit, loading, errors }: Props
               key={p.label}
               type="button"
               onClick={() => onChange({ departure: toLocalInput(p.value) })}
-              className="rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-1 text-xs text-muted-foreground transition hover:border-white/20 hover:text-foreground"
+              className="press rounded-full border border-line bg-fill px-2.5 py-1 text-xs text-muted-foreground hover:border-line-strong hover:text-foreground"
             >
               {p.label}
             </button>
@@ -131,11 +138,13 @@ export function PlannerForm({ form, onChange, onSubmit, loading, errors }: Props
       </div>
 
       <div>
-        <div className="mb-1.5 flex items-center justify-between text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase">
-          <label htmlFor="load" className="flex items-center gap-1.5">
-            <Weight className="size-3.5" /> Load weight
+        <div className="mb-1.5 flex items-center justify-between">
+          <label htmlFor="load">
+            <Eyebrow className="flex items-center gap-1.5">
+              <Weight className="size-3.5" /> Load weight
+            </Eyebrow>
           </label>
-          <div className="flex items-center gap-1 rounded-lg border border-white/10 bg-white/[0.035] px-2 py-0.5 tracking-normal normal-case">
+          <div className="flex items-center gap-1 rounded-lg border border-line bg-fill px-2 py-0.5">
             <input
               id="load"
               type="number"
@@ -157,7 +166,7 @@ export function PlannerForm({ form, onChange, onSubmit, loading, errors }: Props
           step={500}
           value={[form.loadLbs]}
           onValueChange={([v]) => onChange({ loadLbs: v })}
-          className="py-2 [&_[data-slot=slider-range]]:bg-gradient-to-r [&_[data-slot=slider-range]]:from-sky-400 [&_[data-slot=slider-range]]:to-violet-400"
+          className="py-2 [&_[data-slot=slider-range]]:bg-brand [&_[data-slot=slider-thumb]]:border-brand [&_[data-slot=slider-thumb]]:size-4 [&_[data-slot=slider-thumb]]:transition-transform [&_[data-slot=slider-thumb]]:active:scale-125"
         />
         <div className="mt-1 flex items-center justify-between gap-2">
           <div className="flex gap-1">
@@ -166,10 +175,7 @@ export function PlannerForm({ form, onChange, onSubmit, loading, errors }: Props
                 key={v}
                 type="button"
                 onClick={() => onChange({ loadLbs: v })}
-                className={cn(
-                  'rounded-md px-1.5 py-0.5 text-[11px] tabular transition',
-                  form.loadLbs === v ? 'bg-white/10 text-foreground' : 'text-muted-foreground hover:text-foreground',
-                )}
+                className={cn('press rounded-md px-1.5 py-0.5 text-[11px] tabular', form.loadLbs === v ? 'bg-fill-strong text-foreground' : 'text-muted-foreground hover:text-foreground')}
               >
                 {v === 0 ? 'Empty' : `${v / 1000}k`}
               </button>
@@ -182,41 +188,31 @@ export function PlannerForm({ form, onChange, onSubmit, loading, errors }: Props
       </div>
 
       <div>
-        <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase">
+        <Eyebrow className="mb-1.5 flex items-center gap-1.5">
           <RouteIcon className="size-3.5" /> Weather sampling
-        </div>
-        <div role="radiogroup" aria-label="Weather sampling interval" className="grid grid-cols-3 gap-1 rounded-xl border border-white/10 bg-white/[0.03] p-1">
-          {INTERVALS.map((iv) => (
-            <button
-              key={iv}
-              type="button"
-              role="radio"
-              aria-checked={form.interval === iv}
-              onClick={() => onChange({ interval: iv })}
-              className={cn(
-                'rounded-lg py-1.5 text-sm tabular transition',
-                form.interval === iv ? 'bg-white/[0.1] text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]' : 'text-muted-foreground hover:text-foreground',
-              )}
-            >
-              every {iv} mi
-            </button>
-          ))}
-        </div>
+        </Eyebrow>
+        <Segmented ariaLabel="Weather sampling interval" value={form.interval} options={INTERVAL_OPTIONS} onChange={(iv) => onChange({ interval: iv })} />
       </div>
 
-      <Button
+      <motion.button
         type="submit"
         disabled={loading}
-        className="relative h-12 w-full overflow-hidden rounded-xl border-0 bg-gradient-to-r from-sky-400 via-indigo-400 to-fuchsia-400 text-[15px] font-semibold text-slate-950 shadow-[0_10px_40px_-10px_rgba(125,211,252,0.6)] transition hover:brightness-110 disabled:opacity-80"
+        whileTap={{ scale: 0.98 }}
+        className="group relative flex h-12 w-full items-center justify-center gap-2 overflow-hidden rounded-xl bg-brand text-[15px] font-semibold text-brand-foreground shadow-[0_10px_30px_-12px_var(--brand)] transition-[filter,box-shadow] hover:brightness-110 disabled:opacity-80"
       >
+        {/* light sweep on hover */}
+        <span aria-hidden className="pointer-events-none absolute inset-y-0 -left-1/3 w-1/3 -skew-x-12 bg-white/25 opacity-0 transition-all duration-700 group-hover:left-[110%] group-hover:opacity-100" />
         {loading ? (
           <>
             <Loader2 className="size-4 animate-spin" /> Planning routes…
           </>
         ) : (
-          <>Find the safest route · {formatLbs(form.loadLbs)}</>
+          <>
+            Plan safest route · {formatLbs(form.loadLbs)}
+            <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
+          </>
         )}
-      </Button>
+      </motion.button>
     </form>
   )
 }
