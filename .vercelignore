@@ -1,0 +1,5 @@
+.venv
+frontend/node_modules
+frontend/dist
+backend/db.sqlite3*
+**/__pycache__
