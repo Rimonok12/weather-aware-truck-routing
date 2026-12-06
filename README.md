@@ -2,8 +2,7 @@
 
 A **React + Django** web app that helps a truck driver pick the safest route between two places, based on **weather at the truck's estimated arrival time**, **load weight** and **travel time**.
 
-- **Live app:** _added after deployment_
-- **Walkthrough (Loom):** _added after recording_
+- **Live app:** https://weather-aware-truck-routing-ashen.vercel.app
 
 ![Skyroute screenshot](docs/screenshot.jpg)
 
