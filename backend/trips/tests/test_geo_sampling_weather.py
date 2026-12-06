@@ -104,3 +104,25 @@ class HourlySeriesTests(SimpleTestCase):
 
     def test_out_of_range_times_clamp(self):
         self.assertEqual(self.series.at(self.start + timedelta(hours=10)).wind_mph, 30)
+
+
+class FetchHourlyTests(SimpleTestCase):
+    def test_best_effort_skips_failed_batches_but_strict_raises(self):
+        from unittest import mock
+
+        from trips.services import weather
+        from trips.services.http import ProviderError
+
+        start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        points = [(40.0 + i * 0.1, -90.0) for i in range(weather.BATCH_SIZE + 5)]  # two batches
+
+        def flaky(batch, s, e):
+            if batch[0][0] > 40.0 + (weather.BATCH_SIZE - 1) * 0.1:  # the second batch fails
+                raise ProviderError("open-meteo", "timeout")
+            return [HourlySeries(start=s, wind=[1.0], gust=[1.0], rain=[0.0], snow=[0.0]) for _ in batch]
+
+        with mock.patch.object(weather, "_fetch_batch", side_effect=flaky):
+            got = weather.fetch_hourly(points, start, start, best_effort=True)
+            self.assertEqual(len(got), weather.BATCH_SIZE)
+            with self.assertRaises(ProviderError):
+                weather.fetch_hourly(points, start, start)

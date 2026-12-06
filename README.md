@@ -116,7 +116,7 @@ No API keys are needed: Valhalla, OSRM, Photon and Open-Meteo are free, keyless 
 ## Tests and checks
 
 ```bash
-cd backend && DJANGO_DEBUG=1 python manage.py test trips   # 40 tests
+cd backend && DJANGO_DEBUG=1 python manage.py test trips   # 41 tests
 cd frontend && npx tsc -b && npx oxlint src && npm run build
 ```
 

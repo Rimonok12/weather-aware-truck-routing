@@ -12,7 +12,7 @@ from trips.services.geocoding import Place
 from .test_geo_sampling_weather import straight_route
 
 
-def fake_hourly(points, start, end):
+def fake_hourly(points, start, end, best_effort=False):
     """Calm everywhere, except a 40 mph wind band east of 0.7° longitude."""
     hours = int((end - start).total_seconds() // 3600) + 1
     out = {}

@@ -10,6 +10,7 @@ Units requested: wind in mph, precipitation and snowfall in inches. Hourly ``rai
 
 from __future__ import annotations
 
+import logging
 import math
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -20,6 +21,8 @@ from django.conf import settings
 from .http import ProviderError, fetch_json, in_worker_thread
 
 # Smaller batches in parallel keep each Open-Meteo call fast; one slow call can't stall a plan.
+logger = logging.getLogger(__name__)
+
 BATCH_SIZE = 50
 MAX_WORKERS = 8
 REQUEST_TIMEOUT_S = 12
@@ -117,14 +120,30 @@ def _fetch_batch(points: list[tuple[float, float]], start: datetime, end: dateti
     return series
 
 
-def fetch_hourly(points: list[tuple[float, float]], start: datetime, end: datetime) -> dict[tuple[float, float], HourlySeries]:
-    """Hourly forecasts for every (rounded) point between ``start`` and ``end`` (UTC hours)."""
+def fetch_hourly(
+    points: list[tuple[float, float]],
+    start: datetime,
+    end: datetime,
+    *,
+    best_effort: bool = False,
+) -> dict[tuple[float, float], HourlySeries]:
+    """Hourly forecasts for every (rounded) point between ``start`` and ``end`` (UTC hours).
+
+    With ``best_effort`` a failed batch is logged and skipped instead of failing the call
+    (used for the heatmap, where a few missing grid points are acceptable).
+    """
     keys = sorted({location_key(*p) for p in points})
     batches = [keys[i : i + BATCH_SIZE] for i in range(0, len(keys), BATCH_SIZE)]
     start, end = floor_hour(start), floor_hour(end)
     out: dict[tuple[float, float], HourlySeries] = {}
     fetch = in_worker_thread(lambda b: _fetch_batch(b, start, end))
     with ThreadPoolExecutor(max_workers=MAX_WORKERS) as pool:
-        for batch, result in zip(batches, pool.map(fetch, batches)):
-            out.update(zip(batch, result))
+        futures = [(batch, pool.submit(fetch, batch)) for batch in batches]
+        for batch, future in futures:
+            try:
+                out.update(zip(batch, future.result()))
+            except ProviderError as exc:
+                if not best_effort:
+                    raise
+                logger.warning("skipping %d heatmap points: %s", len(batch), exc)
     return out

@@ -55,7 +55,10 @@ def plan_trip(origin: Place, destination: Place, departure: datetime, load_lbs: 
     longest_h = max(r.duration_s for r in routes) / 3600
     end = start + timedelta(hours=max(heatmap.HOURS, math.ceil(longest_h)) + 2)
     sample_points = [(cp.lat, cp.lon) for per_route in checkpoints.values() for cps in per_route.values() for cp in cps]
-    series = weather.fetch_hourly(sample_points + corridor, start, end)
+    # Checkpoint weather is required; the heatmap grid is best-effort (missing cells are dropped).
+    series = weather.fetch_hourly(sample_points, start, end)
+    corridor_series = weather.fetch_hourly([p for p in corridor if weather.location_key(*p) not in series], start, end, best_effort=True)
+    corridor_series.update(series)
 
     intervals: dict[str, dict] = {}
     for interval, per_route in checkpoints.items():
@@ -90,7 +93,7 @@ def plan_trip(origin: Place, destination: Place, departure: datetime, load_lbs: 
         "routes": [_route_payload(rid, route, departure) for rid, route in zip(ids, routes)],
         "routing_provider": routes[0].provider,
         "intervals": intervals,
-        "heatmap": heatmap.build(corridor, spacing_mi, series, start, load_lbs),
+        "heatmap": heatmap.build(corridor, spacing_mi, corridor_series, start, load_lbs),
         "meta": {
             "generated_at": datetime.now(timezone.utc).isoformat(),
             "providers": {
