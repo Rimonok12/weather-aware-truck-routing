@@ -72,3 +72,9 @@ jobs:
           PY
           ID=$(python3 -c "import json;print(json.load(open('plan.json'))['id'])")
           curl -fsS -o /dev/null -w "reload plan: HTTP %{http_code}\n" "${{ inputs.base_url }}/api/plans/$ID/"
+      - name: Plan Dhaka -> Bengaluru (long trip, >1,500 km)
+        run: |
+          DEP=$(date -u -d '+1 hour' +%Y-%m-%dT%H:%M:%SZ)
+          BODY="{\"origin\":{\"label\":\"Dhaka\",\"lat\":23.8103,\"lon\":90.4125},\"destination\":{\"label\":\"Bengaluru\",\"lat\":12.9716,\"lon\":77.5946},\"departure\":\"$DEP\",\"load_lbs\":35000,\"interval_miles\":10}"
+          curl -fsS -m 90 -o long.json -w "HTTP %{http_code} in %{time_total}s\n" -X POST -H 'Content-Type: application/json' -d "$BODY" "${{ inputs.base_url }}/api/plans/"
+          python3 -c "import json;d=json.load(open('long.json'));print('routes:',[(r['id'],r['distance_mi']) for r in d['routes']],'provider:',d['routing_provider'],'notices:',len(d.get('notices',[])),'weather:',d['meta']['providers']['weather'])"
