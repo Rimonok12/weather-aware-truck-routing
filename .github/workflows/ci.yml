@@ -1,0 +1,74 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: "Deployed app to smoke-test (leave empty to skip)"
+        required: false
+        default: "https://weather-aware-truck-routing-ashen.vercel.app"
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - run: python manage.py test trips -v 2
+        env:
+          DJANGO_DEBUG: "1"
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npx tsc -b
+      - run: npx oxlint src
+      - run: npm run build
+
+  smoke:
+    # Plans a real trip against the deployed app (live routing + weather providers).
+    if: github.event_name == 'workflow_dispatch' && inputs.base_url != ''
+    runs-on: ubuntu-latest
+    steps:
+      - name: Health and geocoding
+        run: |
+          curl -fsS "${{ inputs.base_url }}/api/health/"
+          curl -fsS "${{ inputs.base_url }}/api/geocode/?q=Chicago" | head -c 300; echo
+      - name: Plan Chicago -> Minneapolis
+        run: |
+          DEP=$(date -u -d '+1 hour' +%Y-%m-%dT%H:%M:%SZ)
+          BODY="{\"origin\":{\"label\":\"Chicago, Illinois\",\"lat\":41.8781,\"lon\":-87.6298},\"destination\":{\"label\":\"Minneapolis, Minnesota\",\"lat\":44.9778,\"lon\":-93.265},\"departure\":\"$DEP\",\"load_lbs\":42000,\"interval_miles\":25}"
+          curl -fsS -m 90 -o plan.json -w "HTTP %{http_code} in %{time_total}s\n" -X POST -H 'Content-Type: application/json' -d "$BODY" "${{ inputs.base_url }}/api/plans/"
+          python3 - <<'PY'
+          import json
+          d = json.load(open("plan.json"))
+          print("routes:", [(r["id"], r["strategy"], r["distance_mi"], round(r["duration_s"] / 3600, 2)) for r in d["routes"]])
+          print("provider:", d["routing_provider"])
+          for iv in ("10", "25", "50"):
+              rec = d["intervals"][iv]["recommendation"]
+              print(iv, "mi ->", rec["route_id"], rec["reasons"])
+          hm = d["heatmap"]
+          print("heatmap points:", len(hm["points"]), "hours:", len(hm["risk"][0]))
+          assert len(d["routes"]) >= 2 and len(hm["risk"][0]) == 49
+          PY
+          ID=$(python3 -c "import json;print(json.load(open('plan.json'))['id'])")
+          curl -fsS -o /dev/null -w "reload plan: HTTP %{http_code}\n" "${{ inputs.base_url }}/api/plans/$ID/"
