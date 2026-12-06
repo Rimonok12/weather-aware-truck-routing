@@ -21,9 +21,14 @@ logger = logging.getLogger(__name__)
 class ProviderError(Exception):
     """An upstream provider failed or returned something unusable."""
 
-    def __init__(self, provider: str, message: str):
+    def __init__(self, provider: str, message: str, *, status: int | None = None):
         super().__init__(f"{provider}: {message}")
         self.provider = provider
+        self.status = status
+
+    @property
+    def rate_limited(self) -> bool:
+        return self.status == 429
 
 
 _session: requests.Session | None = None
@@ -33,7 +38,16 @@ def session() -> requests.Session:
     global _session
     if _session is None:
         s = requests.Session()
-        retry = Retry(total=2, backoff_factor=0.6, status_forcelist=(429, 502, 503, 504), allowed_methods=None)
+        # Retry transient 5xx quickly. A 429 is not retried here: callers fall back to another
+        # provider instead of sleeping through a Retry-After inside a time-limited function.
+        retry = Retry(
+            total=2,
+            backoff_factor=0.5,
+            status_forcelist=(502, 503, 504),
+            allowed_methods=None,
+            respect_retry_after_header=False,
+            raise_on_status=False,
+        )
         s.mount("https://", HTTPAdapter(max_retries=retry, pool_maxsize=16))
         s.headers["User-Agent"] = settings.TRUCK_ROUTING["USER_AGENT"]
         _session = s
@@ -106,15 +120,19 @@ def fetch_json(
             json=body,
             timeout=timeout or settings.TRUCK_ROUTING["HTTP_TIMEOUT_S"],
         )
+    except requests.Timeout as exc:
+        raise ProviderError(provider, "timed out") from exc
     except requests.RequestException as exc:
         raise ProviderError(provider, f"request failed ({exc.__class__.__name__})") from exc
+    if resp.status_code == 429:
+        raise ProviderError(provider, "rate limit reached", status=429)
     try:
         data = resp.json()
     except ValueError as exc:
-        raise ProviderError(provider, f"non-JSON response (HTTP {resp.status_code})") from exc
+        raise ProviderError(provider, f"non-JSON response (HTTP {resp.status_code})", status=resp.status_code) from exc
     if resp.status_code >= 400:
         detail = data.get("error") or data.get("reason") or data.get("message") if isinstance(data, dict) else None
-        raise ProviderError(provider, f"HTTP {resp.status_code}: {detail or 'error'}")
+        raise ProviderError(provider, f"HTTP {resp.status_code}: {detail or 'error'}", status=resp.status_code)
     if key and ttl:
         _cache_set(key, provider, data, ttl)
     return data

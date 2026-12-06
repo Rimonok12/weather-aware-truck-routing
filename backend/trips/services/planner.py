@@ -18,6 +18,7 @@ ASSUMPTIONS = [
     "Wind uses the 10 m sustained wind (gusts are shown but not classified); rain = rain + showers in the hour; snow = snowfall in the hour.",
     "Threshold boundaries go to the higher class (e.g. 35 mph is High), except where the spec uses '<' or '>'.",
     "No Travel is ranked worse than Severe when recommending a route.",
+    "Weather is read per forecast cell; cells are widened on very long trips to stay within the free weather APIs' per-request limits.",
 ]
 
 
@@ -39,6 +40,15 @@ def _route_payload(route_id: str, route: Route, departure: datetime) -> dict:
     }
 
 
+def _notices(routes: list[Route]) -> list[str]:
+    if routes[0].provider == "osrm":
+        return [
+            "This trip is longer than the free truck-routing server allows (1,500 km), so routes use the "
+            "OSRM car profile: truck restrictions are not applied, and travel times are car estimates."
+        ]
+    return []
+
+
 def plan_trip(origin: Place, destination: Place, departure: datetime, load_lbs: int) -> dict:
     departure = departure.astimezone(timezone.utc)
     routes = plan_routes((origin.lat, origin.lon), (destination.lat, destination.lon), load_lbs)
@@ -55,9 +65,12 @@ def plan_trip(origin: Place, destination: Place, departure: datetime, load_lbs: 
     longest_h = max(r.duration_s for r in routes) / 3600
     end = start + timedelta(hours=max(heatmap.HOURS, math.ceil(longest_h)) + 2)
     sample_points = [(cp.lat, cp.lon) for per_route in checkpoints.values() for cps in per_route.values() for cp in cps]
-    # Checkpoint weather is required; the heatmap grid is best-effort (missing cells are dropped).
-    series = weather.fetch_hourly(sample_points, start, end)
-    corridor_series = weather.fetch_hourly([p for p in corridor if weather.location_key(*p) not in series], start, end, best_effort=True)
+    # Free weather APIs count each location; snap to a grid that fits the per-plan budget.
+    grid = weather.choose_grid(sample_points, corridor)
+    # Checkpoint weather is required; the heatmap cells are best-effort (missing cells are dropped).
+    series = weather.fetch_hourly(sample_points, start, end, grid=grid)
+    extra = [p for p in corridor if weather.location_key(*p, grid) not in series]
+    corridor_series = weather.fetch_hourly(extra, start, end, grid=grid, best_effort=True)
     corridor_series.update(series)
 
     intervals: dict[str, dict] = {}
@@ -67,7 +80,7 @@ def plan_trip(origin: Place, destination: Place, departure: datetime, load_lbs: 
         for rid, route in zip(ids, routes):
             rows = []
             for cp in per_route[rid]:
-                reading = series[weather.location_key(cp.lat, cp.lon)].at(cp.eta)
+                reading = series[weather.location_key(cp.lat, cp.lon, grid)].at(cp.eta)
                 assessment = risk.assess(reading.wind_mph, reading.rain_in_hr, reading.snow_in_hr, load_lbs)
                 rows.append(
                     {
@@ -92,13 +105,14 @@ def plan_trip(origin: Place, destination: Place, departure: datetime, load_lbs: 
     return {
         "routes": [_route_payload(rid, route, departure) for rid, route in zip(ids, routes)],
         "routing_provider": routes[0].provider,
+        "notices": _notices(routes),
         "intervals": intervals,
-        "heatmap": heatmap.build(corridor, spacing_mi, corridor_series, start, load_lbs),
+        "heatmap": heatmap.build(corridor, spacing_mi, corridor_series, start, load_lbs, grid),
         "meta": {
             "generated_at": datetime.now(timezone.utc).isoformat(),
             "providers": {
                 "routing": "Valhalla truck costing (FOSSGIS public server)" if routes[0].provider == "valhalla" else "OSRM (car profile fallback)",
-                "weather": "Open-Meteo hourly forecast",
+                "weather": f"Open-Meteo hourly forecast (MET Norway fallback), {grid:.2f}° forecast cells",
                 "geocoding": "Photon (OpenStreetMap)",
             },
             "risk_levels": [{"level": int(level), "label": level.label} for level in risk.Risk],

@@ -103,6 +103,7 @@ export interface Plan {
   }
   routes: RouteOption[]
   routing_provider: string
+  notices?: string[]
   intervals: Record<'10' | '25' | '50', IntervalResult>
   heatmap: Heatmap
   meta: {

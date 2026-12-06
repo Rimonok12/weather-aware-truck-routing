@@ -121,11 +121,15 @@ CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"
 
 # External providers. All are free and keyless; each base URL can point to a self-hosted copy.
 TRUCK_ROUTING = {
-    "USER_AGENT": os.environ.get("PROVIDER_USER_AGENT", "WeatherAwareTruckRouting/1.0 (coding assessment demo)"),
+    # MET Norway requires a User-Agent that identifies the app with a contact URL.
+    "USER_AGENT": os.environ.get(
+        "PROVIDER_USER_AGENT", "SkyrouteTruckRouting/1.0 (+https://weather-aware-truck-routing-ashen.vercel.app)"
+    ),
     "VALHALLA_URL": os.environ.get("VALHALLA_URL", "https://valhalla1.openstreetmap.de"),
     "OSRM_URL": os.environ.get("OSRM_URL", "https://router.project-osrm.org"),
     "PHOTON_URL": os.environ.get("PHOTON_URL", "https://photon.komoot.io"),
     "OPEN_METEO_URL": os.environ.get("OPEN_METEO_URL", "https://api.open-meteo.com"),
+    "MET_NORWAY_URL": os.environ.get("MET_NORWAY_URL", "https://api.met.no"),
     "HTTP_TIMEOUT_S": float(os.environ.get("PROVIDER_TIMEOUT_S", "25")),
     # Assumed empty weight of a tractor and 53 ft trailer. It is added to the cargo load to
     # get the gross weight that Valhalla's truck costing uses for weight-restricted roads.

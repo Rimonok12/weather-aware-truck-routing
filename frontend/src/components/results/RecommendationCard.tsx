@@ -1,12 +1,12 @@
 import { motion } from 'motion/react'
-import { AlertTriangle, Check, ShieldCheck } from 'lucide-react'
+import { AlertTriangle, Check, Info, ShieldCheck } from 'lucide-react'
 
 import { Eyebrow } from '@/components/kit'
 import { formatDayClock, formatDuration, formatMiles } from '@/lib/format'
 import { ROUTE_COLORS, riskColor } from '@/lib/palette'
 import type { IntervalResult, RouteOption } from '@/lib/types'
 
-export function RecommendationCard({ routes, result }: { routes: RouteOption[]; result: IntervalResult }) {
+export function RecommendationCard({ routes, result, notices = [] }: { routes: RouteOption[]; result: IntervalResult; notices?: string[] }) {
   const rec = result.recommendation
   const route = routes.find((r) => r.id === rec.route_id)!
   const s = result.summaries[rec.route_id]
@@ -55,6 +55,12 @@ export function RecommendationCard({ routes, result }: { routes: RouteOption[]; 
               <Check className="mt-0.5 size-3.5 shrink-0 text-emerald-600 dark:text-emerald-300" />
               <span>{reason}</span>
             </motion.li>
+          ))}
+          {notices.map((n) => (
+            <li key={n} className="flex gap-2 rounded-lg bg-sky-500/10 px-2 py-1.5 text-[13px] leading-snug text-sky-800 dark:text-sky-200">
+              <Info className="mt-0.5 size-3.5 shrink-0" />
+              <span>{n}</span>
+            </li>
           ))}
           {rec.warnings.map((w) => (
             <li key={w} className="flex gap-2 rounded-lg bg-amber-500/10 px-2 py-1.5 text-[13px] leading-snug text-amber-700 dark:text-amber-200">

@@ -217,12 +217,18 @@ def _via_points(route: Route) -> list[geo.LatLon]:
     return vias
 
 
+# The public Valhalla server rejects paths over 1,500 km; skip it when the straight-line
+# distance alone makes that certain.
+VALHALLA_MAX_STRAIGHT_MI = 780
+
+
 def plan_routes(origin: geo.LatLon, destination: geo.LatLon, load_lbs: float) -> list[Route]:
     """Return up to three distinct routes, fastest first."""
-    try:
-        return _plan_with_valhalla(origin, destination, load_lbs)
-    except ProviderError as exc:
-        logger.warning("Valhalla failed (%s); falling back to OSRM", exc)
+    if geo.haversine_mi(origin, destination) <= VALHALLA_MAX_STRAIGHT_MI:
+        try:
+            return _plan_with_valhalla(origin, destination, load_lbs)
+        except ProviderError as exc:
+            logger.warning("Valhalla failed (%s); falling back to OSRM", exc)
     try:
         return _plan_with_osrm(origin, destination)
     except ProviderError as exc:

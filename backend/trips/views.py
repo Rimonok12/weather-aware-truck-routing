@@ -25,9 +25,20 @@ class PlanThrottle(AnonRateThrottle):
 def api_exception_handler(exc, context):
     if isinstance(exc, LookupError):
         return Response({"detail": str(exc)}, status=status.HTTP_422_UNPROCESSABLE_ENTITY)
-    if isinstance(exc, (RoutingError, ProviderError)):
+    if isinstance(exc, RoutingError):
+        logger.warning("routing failure: %s", exc)
+        return Response(
+            {"detail": "No drivable route was found between these places. Try nearby towns or a different destination."},
+            status=status.HTTP_502_BAD_GATEWAY,
+        )
+    if isinstance(exc, ProviderError):
         logger.warning("provider failure: %s", exc)
-        return Response({"detail": str(exc)}, status=status.HTTP_502_BAD_GATEWAY)
+        detail = (
+            "The free weather service is busy right now. Please try again in a minute."
+            if exc.rate_limited or exc.provider in ("open-meteo", "met-norway")
+            else "A map data service did not respond. Please try again in a moment."
+        )
+        return Response({"detail": detail}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
     return exception_handler(exc, context)
 
 

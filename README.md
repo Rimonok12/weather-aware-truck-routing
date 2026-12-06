@@ -29,7 +29,7 @@ backend/   Django 5 + Django REST Framework
     geocoding.py  Photon (OpenStreetMap) search, Open-Meteo geocoder fallback
     routing.py    Valhalla truck routing (+ OSRM fallback) and 3-route selection
     sampling.py   checkpoints at 10/25/50 mi with ETAs and covered segment miles
-    weather.py    Open-Meteo hourly forecast, batched (100 points/request), sampled at the ETA
+    weather.py    Open-Meteo hourly forecast (batched) with MET Norway fallback, budgeted forecast cells, sampled at the ETA
     risk.py       threshold table + load rules → class per checkpoint; continuous index for the heatmap
     scoring.py    per-route summaries (miles by class, average risk) and the recommendation
     heatmap.py    corridor grid and hourly risk/wind/rain/snow arrays for hours 0–48
@@ -67,7 +67,7 @@ A candidate is accepted only if it is at most 1.6× slower than the fastest rout
 - Each checkpoint **represents the road half-way to its neighbours**. Its class is applied to those miles, so "Severe miles" adds up to real road length (unit-tested: segments always sum to the route length).
 
 ### Weather at the ETA
-Open-Meteo hourly forecast, requested in mph and inches:
+Open-Meteo hourly forecast, requested in mph and inches. If Open-Meteo rejects a request (for example its free per-IP quota is used up on a shared serverless IP), that batch is fetched from **MET Norway Locationforecast** instead and converted to the same units: m/s → mph, mm → in, and precipitation at or below 0.5 °C counted as snow at a 7:1 ratio.
 - **Wind:** 10 m sustained wind, linearly interpolated between the two hours around the ETA. Gusts are displayed but not classified, because the spec's table is for wind speed.
 - **Rain:** `rain + showers` from the hourly bucket that contains the ETA. These are preceding-hour totals, which makes them in/hr rates.
 - **Snow:** `snowfall` from the same hourly bucket, in in/hr.
@@ -101,6 +101,9 @@ Routes are sorted by `(No-Travel miles, Severe miles, High miles, average risk, 
 - **Rendering:** MapLibre's GPU heatmap layer. Moving the slider only changes the `heatmap-weight` expression, and fractional hours blend the two neighbouring hours, so scrubbing and playback stay smooth (no data is reloaded).
 - **Colours mean risk classes:** a heatmap shows kernel *density*, which normally depends on how close the points are. Kernels are sized from the grid spacing and scale with zoom, and intensity is divided by the expected overlap. As a result density ≈ class index / 4 at every zoom level. All four layers use the same class scale (Moderate = yellow … No Travel = magenta), and Severe/No-Travel cells also get a ring so smoothing can never hide them.
 
+### Staying inside free API limits
+Free weather APIs count every location as a request. Each plan therefore snaps its sample points to a forecast grid: about 1 km cells for normal trips, widened just enough on very long trips to stay within 130 checkpoint cells and 220 cells in total. Checkpoints in the same cell share one forecast. Weather models run at roughly 3–25 km, so little detail is lost. Provider responses are cached in the database: forecasts for 30 min, routes for 6 h.
+
 ## Running locally
 
 ```bash
@@ -118,7 +121,7 @@ No API keys are needed: Valhalla, OSRM, Photon and Open-Meteo are free, keyless 
 ## Tests and checks
 
 ```bash
-cd backend && DJANGO_DEBUG=1 python manage.py test trips   # 41 tests
+cd backend && DJANGO_DEBUG=1 python manage.py test trips   # 45 tests
 cd frontend && npx tsc -b && npx oxlint src && npm run build
 ```
 
@@ -129,16 +132,18 @@ The tests cover:
 - checkpoint placement, ETA interpolation and segment coverage;
 - weather sampling (interpolated wind, hourly precipitation buckets);
 - polyline encode/decode, simplification and overlap;
+- the weather-cell budget and the MET Norway fallback and conversion;
 - the API end to end with mocked providers: validation, storage and re-opening a plan.
 
 ## Deployment
 - **Host:** Vercel. The static Vite build is served from `frontend/dist`, and Django runs as a Python serverless function (`api/index.py`) behind `/api/*`.
-- **Database:** set `DATABASE_URL` to use Postgres for persistent plans. Without it, SQLite in `/tmp` is used, which is per-instance on serverless hosts. Migrations run on cold start.
+- **Database:** set `DATABASE_URL` to use Postgres for persistent plans. Without it, SQLite in `/tmp` is used, which is per-instance on serverless hosts. Plans are also kept in the browser, so a reload or a `?plan=` link on the same device still opens. Migrations run on cold start.
 - **Secrets:** set `DJANGO_SECRET_KEY` in the project environment.
 
 ## Limitations and next steps
 - Travel times are the router's truck estimates. They don't include hours-of-service breaks, traffic or weather slow-downs.
-- The free public routing and weather services have fair-use limits. Responses are cached in the database: routes for 6 h, forecasts for 30 min.
+- The free Valhalla server limits paths to 1,500 km. Longer trips use OSRM's car profile and the app says so on the result.
+- The free public routing and weather services have fair-use limits; see the budgeting and fallback above.
 - Checkpoint weather is a point forecast at about 1 km resolution, so it can miss very local cells between checkpoints. The 10-mile interval reduces that.
 - Possible next steps:
   - a "best departure window" search, re-scoring the same routes at later departures;

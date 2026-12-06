@@ -51,11 +51,11 @@ def corridor_points(routes: list[Route]) -> tuple[list[geo.LatLon], float]:
         cell *= 1.25
 
 
-def build(points: list[geo.LatLon], spacing_mi: float, series: dict, start: datetime, load_lbs: float) -> dict:
+def build(points: list[geo.LatLon], spacing_mi: float, series: dict, start: datetime, load_lbs: float, grid: float) -> dict:
     """Hourly values for every corridor point. Hour h is ``start + h`` hours (h = 0..48)."""
     risk, wind, rain, snow, kept = [], [], [], [], []
     for lat, lon in points:
-        s: HourlySeries | None = series.get(location_key(lat, lon))
+        s: HourlySeries | None = series.get(location_key(lat, lon, grid))
         if s is None:
             continue
         r_row, w_row, p_row, s_row = [], [], [], []

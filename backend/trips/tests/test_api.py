@@ -12,12 +12,12 @@ from trips.services.geocoding import Place
 from .test_geo_sampling_weather import straight_route
 
 
-def fake_hourly(points, start, end, best_effort=False):
+def fake_hourly(points, start, end, *, grid=weather.DEFAULT_GRID_DEG, best_effort=False):
     """Calm everywhere, except a 40 mph wind band east of 0.7° longitude."""
     hours = int((end - start).total_seconds() // 3600) + 1
     out = {}
     for lat, lon in points:
-        key = weather.location_key(lat, lon)
+        key = weather.location_key(lat, lon, grid)
         wind = 40.0 if key[1] > 0.7 else 8.0
         out[key] = weather.HourlySeries(start=weather.floor_hour(start), wind=[wind] * hours, gust=[wind + 10] * hours, rain=[0.0] * hours, snow=[0.0] * hours)
     return out

@@ -121,8 +121,69 @@ class FetchHourlyTests(SimpleTestCase):
                 raise ProviderError("open-meteo", "timeout")
             return [HourlySeries(start=s, wind=[1.0], gust=[1.0], rain=[0.0], snow=[0.0]) for _ in batch]
 
-        with mock.patch.object(weather, "_fetch_batch", side_effect=flaky):
+        with mock.patch.object(weather, "_batch_with_fallback", side_effect=flaky):
             got = weather.fetch_hourly(points, start, start, best_effort=True)
             self.assertEqual(len(got), weather.BATCH_SIZE)
             with self.assertRaises(ProviderError):
                 weather.fetch_hourly(points, start, start)
+
+    def test_open_meteo_failure_falls_back_to_met_norway(self):
+        from unittest import mock
+
+        from trips.services import weather
+        from trips.services.http import ProviderError
+
+        start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        calm = HourlySeries(start=start, wind=[3.0], gust=[5.0], rain=[0.0], snow=[0.0])
+        with mock.patch.object(weather, "_open_meteo_batch", side_effect=ProviderError("open-meteo", "rate limit reached", status=429)), \
+                mock.patch.object(weather, "_met_point", return_value=calm) as met:
+            got = weather.fetch_hourly([(40.0, -90.0), (41.0, -90.0)], start, start)
+        self.assertEqual(len(got), 2)
+        self.assertEqual(met.call_count, 2)
+
+
+class GridBudgetTests(SimpleTestCase):
+    def test_long_trips_are_snapped_to_fit_the_location_budget(self):
+        from trips.services import weather
+
+        # ~1,500 checkpoints along a 1,500-mile line plus a wide corridor.
+        required = [(20.0 + i * 0.01, 80.0 + i * 0.01) for i in range(1500)]
+        optional = [(20.0 + i * 0.05, 79.0 + j * 0.5) for i in range(300) for j in range(5)]
+        grid = weather.choose_grid(required, optional)
+        req = {weather.location_key(*p, grid) for p in required}
+        total = req | {weather.location_key(*p, grid) for p in optional}
+        self.assertLessEqual(len(req), weather.REQUIRED_BUDGET)
+        self.assertLessEqual(len(total), weather.TOTAL_BUDGET)
+
+    def test_short_trips_keep_fine_cells(self):
+        from trips.services import weather
+
+        required = [(23.46 + i * 0.002, 91.18 - i * 0.02) for i in range(10)]
+        self.assertEqual(weather.choose_grid(required, []), weather.DEFAULT_GRID_DEG)
+
+
+class MetNorwayConversionTests(SimpleTestCase):
+    def test_units_buckets_and_snow_split(self):
+        from trips.services.weather import met_series
+
+        def step(t, wind, temp, mm):
+            return {
+                "time": t,
+                "data": {
+                    "instant": {"details": {"wind_speed": wind, "wind_speed_of_gust": wind * 2, "air_temperature": temp}},
+                    "next_1_hours": {"details": {"precipitation_amount": mm}},
+                },
+            }
+
+        data = {"properties": {"timeseries": [
+            step("2026-01-01T00:00:00Z", 10.0, 5.0, 2.54),  # 10 m/s, warm, 2.54 mm in 00–01
+            step("2026-01-01T01:00:00Z", 20.0, -2.0, 1.0),  # cold, 1 mm water in 01–02
+            step("2026-01-01T02:00:00Z", 20.0, -2.0, 0.0),
+        ]}}
+        start = datetime(2026, 1, 1, 0, tzinfo=timezone.utc)
+        s = met_series(data, start, start + timedelta(hours=2))
+        self.assertAlmostEqual(s.wind[0], 22.37, places=1)  # m/s → mph
+        self.assertAlmostEqual(s.rain[1], 0.1, places=3)  # bucket ending 01:00 = 2.54 mm = 0.1 in
+        self.assertEqual(s.snow[1], 0.0)
+        self.assertEqual(s.rain[2], 0.0)  # 01–02 was below freezing → snow
+        self.assertGreater(s.snow[2], 0.25)

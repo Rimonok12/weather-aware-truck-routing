@@ -18,7 +18,8 @@ import { ApiError, api } from '@/lib/api'
 import { formatDayClock, formatLbs, toLocalInput } from '@/lib/format'
 import { mileAtTime } from '@/lib/geo'
 import { ROUTE_COLORS } from '@/lib/palette'
-import type { HeatMetric, Interval, Plan, PlanListItem, PlanRequest, RouteId } from '@/lib/types'
+import { cachedPlan, recentPlans, rememberPlan, type RecentPlan } from '@/lib/planCache'
+import type { HeatMetric, Interval, Plan, PlanRequest, RouteId } from '@/lib/types'
 import { useTheme } from '@/lib/theme'
 
 const SIDEBAR_W = 420
@@ -52,7 +53,7 @@ export default function App() {
   const [playing, setPlaying] = useState(false)
   const [metric, setMetric] = useState<HeatMetric>('risk')
   const [showHeatmap, setShowHeatmap] = useState(true)
-  const [recent, setRecent] = useState<PlanListItem[]>([])
+  const [recent, setRecent] = useState<RecentPlan[]>(recentPlans)
   const scrollRef = useRef<HTMLDivElement>(null)
   const { theme, toggle: toggleTheme } = useTheme()
   const [focus, setFocus] = useState<MapFocus | null>(null)
@@ -86,10 +87,17 @@ export default function App() {
       loadLbs: p.request.load_lbs,
       interval: p.request.interval_miles,
     }))
+    setRecent(rememberPlan(p))
     const url = new URL(window.location.href)
     url.searchParams.set('plan', p.id)
     window.history.replaceState(null, '', url)
   }, [])
+
+  const forgetPlanUrl = () => {
+    const url = new URL(window.location.href)
+    url.searchParams.delete('plan')
+    window.history.replaceState(null, '', url)
+  }
 
   const runPlan = useCallback(
     async (f: FormState) => {
@@ -110,7 +118,6 @@ export default function App() {
       try {
         const p = await api.createPlan(body)
         showPlan(p)
-        api.recentPlans().then(setRecent).catch(() => {})
       } catch (err) {
         const e = err instanceof ApiError ? err : new ApiError(0, 'Something went wrong.')
         setFieldErrors(e.fields)
@@ -122,30 +129,38 @@ export default function App() {
     [showPlan],
   )
 
-  const loadPlan = useCallback(
-    (id: string) => {
-      setLoading(true)
-      api
-        .getPlan(id)
-        .then(showPlan)
-        .catch(() => toast.error('That saved plan could not be found.'))
-        .finally(() => setLoading(false))
+  // Saved plans open from this browser first, then from the server.
+  const openPlan = useCallback(
+    async (id: string) => {
+      const local = cachedPlan(id)
+      if (local) {
+        showPlan(local)
+        return
+      }
+      try {
+        showPlan(await api.getPlan(id))
+      } catch {
+        forgetPlanUrl()
+        toast.info('That saved plan is no longer available. Plan the trip again to refresh it.')
+      }
     },
     [showPlan],
   )
 
-  // Deep link (?plan=<id>) and the recent-plans list.
+  const loadPlan = useCallback(
+    (id: string) => {
+      setLoading(true)
+      openPlan(id).finally(() => setLoading(false))
+    },
+    [openPlan],
+  )
+
+  // Deep link (?plan=<id>).
   useEffect(() => {
     const id = new URLSearchParams(window.location.search).get('plan')
-    if (id) {
-      api
-        .getPlan(id)
-        .then(showPlan)
-        .catch(() => toast.error('That saved plan could not be found.'))
-        .finally(() => setLoading(false))
-    }
-    api.recentPlans().then(setRecent).catch(() => {})
-  }, [showPlan])
+    // Defer to a microtask so the plan renders after this effect, not inside it.
+    if (id) queueMicrotask(() => void openPlan(id).finally(() => setLoading(false)))
+  }, [openPlan])
 
   const interval = form.interval
   const result = plan?.intervals[String(interval) as '25']
@@ -274,7 +289,7 @@ export default function App() {
                 </div>
               )}
 
-              <RecommendationCard routes={plan.routes} result={result} />
+              <RecommendationCard routes={plan.routes} result={result} notices={plan.notices} />
               <RouteCards routes={plan.routes} result={result} selected={selected} onSelect={selectRoute} onHover={setHoveredRoute} />
 
               <section>
@@ -338,9 +353,9 @@ export default function App() {
                     className="press flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-xs hover:bg-fill-strong"
                   >
                     <span className="truncate">
-                      {r.origin_label.split(',')[0]} → {r.destination_label.split(',')[0]}
+                      {r.origin.split(',')[0]} → {r.destination.split(',')[0]}
                     </span>
-                    <span className="shrink-0 text-muted-foreground tabular">{formatLbs(r.load_lbs)}</span>
+                    <span className="shrink-0 text-muted-foreground tabular">{formatLbs(r.loadLbs)}</span>
                   </button>
                 ))}
               </div>
