@@ -3,6 +3,7 @@
 A **React + Django** web app that helps a truck driver pick the safest route between two places, based on **weather at the truck's estimated arrival time**, **load weight** and **travel time**.
 
 - **Live app:** https://weather-aware-truck-routing-ashen.vercel.app
+- **Video walkthrough (Loom):** https://www.loom.com/share/c56a79ad3ad6401fa0f0bc8766e00c00
 
 | Light | Dark |
 |---|---|
